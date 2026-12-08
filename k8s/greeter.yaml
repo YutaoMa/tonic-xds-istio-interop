@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: greeter
-        image: greeter-server:latest
+        image: tonic-xds-istio-interop:alpha.6
         imagePullPolicy: Never
         ports:
         - containerPort: 50051
@@ -23,6 +23,10 @@ spec:
         env:
         - name: PORT
           value: "50051"
+        - name: SERVER_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
 ---
 apiVersion: v1
 kind: Service

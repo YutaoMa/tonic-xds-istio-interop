@@ -1,0 +1,33 @@
+name: Rust Istio interop
+
+on: [pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  interop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CLUSTER_NAME: interop-ci
+      ISTIO_VERSION: 1.32.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Kind and istioctl
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir interop-bin
+          curl --fail --silent --show-error --location --retry 3 -o interop-bin/kind \
+            https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          curl --fail --silent --show-error --location --retry 3 -o istioctl.tar.gz \
+            "https://github.com/istio/istio/releases/download/$ISTIO_VERSION/istioctl-$ISTIO_VERSION-linux-amd64.tar.gz"
+          echo 'aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  interop-bin/kind' | sha256sum -c -
+          echo 'a658dc3b11cfcf765f4c7511a4be6783330825d19c16c2d518cdba6d7d9575ad  istioctl.tar.gz' | sha256sum -c -
+          chmod +x interop-bin/kind
+          tar -xzf istioctl.tar.gz -C interop-bin istioctl
+          echo "$RUNNER_TEMP/interop-bin" >> "$GITHUB_PATH"
+      - run: ./setup.sh
+      - run: ./run-test.sh

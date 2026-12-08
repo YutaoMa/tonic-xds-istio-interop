@@ -30,9 +30,9 @@ spec:
       serviceAccountName: tonic-xds-client
       containers:
       - name: tonic-xds-client
-        image: greeter-server:latest
+        image: tonic-xds-istio-interop:alpha.6
         imagePullPolicy: Never
-        command: ["tonic-xds-client"]
+        command: ["sleep", "infinity"]
         env:
         - name: XDS_TARGET
           value: "xds:///greeter.xds-test.svc.cluster.local:50051"

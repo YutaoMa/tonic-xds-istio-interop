@@ -32,7 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut client = GreeterClient::new(channel);
 
-    for i in 1u64.. {
+    for i in 1u64..=u64::MAX {
         let request = HelloRequest {
             name: format!("request-{i}"),
         };
