@@ -36,6 +36,8 @@ spec:
         env:
         - name: XDS_TARGET
           value: "xds:///greeter.xds-test.svc.cluster.local:50051"
+        - name: ROUTING_XDS_TARGET
+          value: "xds:///routed-greeter.xds-test.svc.cluster.local:50051"
         - name: RUST_LOG
           # Defaults set verbose tracing on tonic-xds + xds-client so
           # `tracing::warn!`/`tracing::error!` calls surface in `kubectl logs`.

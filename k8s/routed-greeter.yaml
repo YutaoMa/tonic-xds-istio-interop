@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: routed-greeter
+  namespace: xds-test
+spec:
+  selector:
+    app: routed-greeter
+  ports:
+  - name: grpc
+    port: 50051
+    targetPort: 50051
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: routed-greeter-v1
+  namespace: xds-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: routed-greeter
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: routed-greeter
+        version: v1
+    spec:
+      containers:
+      - name: greeter
+        image: tonic-xds-istio-interop:alpha.6
+        imagePullPolicy: Never
+        ports:
+        - name: grpc
+          containerPort: 50051
+        env:
+        - name: SERVER_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['version']
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: routed-greeter-v2
+  namespace: xds-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: routed-greeter
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: routed-greeter
+        version: v2
+    spec:
+      containers:
+      - name: greeter
+        image: tonic-xds-istio-interop:alpha.6
+        imagePullPolicy: Never
+        ports:
+        - name: grpc
+          containerPort: 50051
+        env:
+        - name: SERVER_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['version']
