@@ -30,10 +30,12 @@ kind load docker-image "$IMAGE" --name "$CLUSTER_NAME"
 
 "${k[@]}" apply -f k8s/namespace.yaml
 "${k[@]}" apply -f k8s/peer-authentication.yaml -f k8s/destination-rule.yaml \
+    -f k8s/routed-greeter.yaml -f k8s/header-routing.yaml \
     -f k8s/greeter.yaml -f k8s/tonic-xds-client.yaml
 # A rebuild may have reused the same local image tag.
-"${k[@]}" -n xds-test rollout restart deployment/greeter deployment/tonic-xds-client
-for deployment in greeter tonic-xds-client; do
-    "${k[@]}" -n xds-test rollout status "deployment/$deployment" --timeout=180s
+deployments=(deployment/greeter deployment/routed-greeter-v1 deployment/routed-greeter-v2 deployment/tonic-xds-client)
+"${k[@]}" -n xds-test rollout restart "${deployments[@]}"
+for deployment in "${deployments[@]}"; do
+    "${k[@]}" -n xds-test rollout status "$deployment" --timeout=180s
 done
 echo "Ready on kind-$CLUSTER_NAME. Run ./run-test.sh."

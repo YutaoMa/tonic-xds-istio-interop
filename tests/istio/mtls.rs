@@ -12,17 +12,17 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 use tonic::transport::Endpoint;
 use tonic_xds::testutil::proto::helloworld::{HelloRequest, greeter_client::GreeterClient};
-use tonic_xds::{CsdsService, XdsChannelBuilder, XdsChannelConfig, XdsChannelGrpc, XdsUri};
+use tonic_xds::{CsdsService, XdsChannelGrpc};
 
-type TestResult<T> = Result<T, Box<dyn Error>>;
+use crate::{TestResult, xds_channel};
+
 const RPC_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[tokio::test]
 #[ignore = "requires the grpc-agent bootstrap and STRICT greeter in Kind"]
 async fn strict_greeter() -> TestResult<()> {
     let target = std::env::var("XDS_TARGET")?;
-    let channel = XdsChannelBuilder::new(XdsChannelConfig::new(XdsUri::parse(&target)?))
-        .build_grpc_channel()?;
+    let channel = xds_channel(&target)?;
     let endpoints = timeout(Duration::from_secs(45), greeter_endpoints(&channel))
         .await
         .map_err(|_| "timed out waiting for two healthy EDS endpoints")??;
