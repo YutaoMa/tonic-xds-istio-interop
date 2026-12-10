@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discovery-greeter
+  namespace: xds-test
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: discovery-greeter
+  template:
+    metadata:
+      labels:
+        app: discovery-greeter
+    spec:
+      containers:
+      - name: greeter
+        image: tonic-xds-istio-interop:alpha.6
+        imagePullPolicy: Never
+        ports:
+        - name: grpc
+          containerPort: 50051
+        env:
+        - name: SERVER_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: discovery-greeter
+  namespace: xds-test
+spec:
+  selector:
+    app: discovery-greeter
+  ports:
+  - name: grpc
+    port: 50051
+---
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: discovery-greeter
+  namespace: xds-test
+spec:
+  host: discovery-greeter.xds-test.svc.cluster.local
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: discovery-greeter
+  namespace: xds-test
+spec:
+  hosts:
+  - discovery-greeter.xds-test.svc.cluster.local
+  http:
+  - retries:
+      attempts: 0
+    route:
+    - destination:
+        host: discovery-greeter.xds-test.svc.cluster.local
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: restart-discovery-greeter
+  namespace: xds-test
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  resourceNames: ["discovery-greeter"]
+  verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: restart-discovery-greeter
+  namespace: xds-test
+subjects:
+- kind: ServiceAccount
+  name: tonic-xds-client
+  namespace: xds-test
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: restart-discovery-greeter
