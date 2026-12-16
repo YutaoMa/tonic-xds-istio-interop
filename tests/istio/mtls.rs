@@ -1,8 +1,7 @@
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::io;
-use std::net::{IpAddr, SocketAddr};
-use std::time::Duration;
+use std::net::SocketAddr;
 
 use envoy_types::pb::envoy::admin::v3::ClientResourceStatus;
 use envoy_types::pb::envoy::service::status::v3::{
@@ -11,39 +10,28 @@ use envoy_types::pb::envoy::service::status::v3::{
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 use tonic::transport::Endpoint;
+use tonic_xds::CsdsService;
 use tonic_xds::testutil::proto::helloworld::{HelloRequest, greeter_client::GreeterClient};
-use tonic_xds::{CsdsService, XdsChannelGrpc};
 
+use crate::greeter::{RPC_TIMEOUT, greeter_ip, wait_for_endpoints};
 use crate::{TestResult, xds_channel};
-
-const RPC_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[tokio::test]
 #[ignore = "requires the grpc-agent bootstrap and STRICT greeter in Kind"]
 async fn strict_greeter() -> TestResult<()> {
     let target = std::env::var("XDS_TARGET")?;
     let channel = xds_channel(&target)?;
-    let endpoints = timeout(Duration::from_secs(45), greeter_endpoints(&channel))
-        .await
-        .map_err(|_| "timed out waiting for two healthy EDS endpoints")??;
+    let endpoints = wait_for_endpoints(&mut channel.xds_config(), "two healthy greeters", |eps| {
+        eps.len() == 2
+    })
+    .await?;
     assert_acked(&target).await?;
 
     let mut client = GreeterClient::new(channel);
     let expected: BTreeSet<_> = endpoints.iter().map(SocketAddr::ip).collect();
     let mut seen = BTreeSet::new();
     for i in 0..100 {
-        let name = format!("mtls-{i}");
-        let reply = timeout(
-            RPC_TIMEOUT,
-            client.say_hello(HelloRequest { name: name.clone() }),
-        )
-        .await??
-        .into_inner()
-        .message;
-        let ip: IpAddr = reply
-            .strip_suffix(&format!(": Hello, {name}"))
-            .ok_or_else(|| format!("unexpected greeter reply: {reply}"))?
-            .parse()?;
+        let ip = greeter_ip(&mut client, &format!("mtls-{i}")).await?;
         assert!(
             expected.contains(&ip),
             "reply from {ip}, EDS has {endpoints:?}"
@@ -89,30 +77,6 @@ fn peer_disconnected(status: &tonic::Status) -> bool {
         next = cause.source();
     }
     false
-}
-
-async fn greeter_endpoints(channel: &XdsChannelGrpc) -> TestResult<BTreeSet<SocketAddr>> {
-    let mut snapshots = channel.xds_config();
-    while let Some(snapshot) = snapshots.next().await {
-        let snapshot = snapshot?;
-        let mut addresses = BTreeSet::new();
-        for (name, cluster) in snapshot.clusters() {
-            let cluster = cluster.map_err(|e| format!("{name}: {e}"))?;
-            let endpoints = cluster.endpoints().ok_or_else(|| {
-                format!(
-                    "{name} has no EDS resource: {:?}",
-                    cluster.resolution_note()
-                )
-            })?;
-            for endpoint in endpoints {
-                addresses.insert(endpoint.address().to_string().parse()?);
-            }
-        }
-        if addresses.len() == 2 {
-            return Ok(addresses);
-        }
-    }
-    Err("xDS config watch closed before both greeters were discovered".into())
 }
 
 async fn assert_acked(target: &str) -> TestResult<()> {

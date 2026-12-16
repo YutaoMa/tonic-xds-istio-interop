@@ -1,3 +1,5 @@
+mod discovery;
+mod greeter;
 mod mtls;
 mod routing;
 
