@@ -32,7 +32,7 @@ kind load docker-image "$IMAGE" --name "$CLUSTER_NAME"
 "${k[@]}" apply -f k8s/peer-authentication.yaml -f k8s/destination-rule.yaml \
     -f k8s/routed-greeter.yaml -f k8s/header-routing.yaml -f k8s/live-route.yaml \
     -f k8s/greeter.yaml -f k8s/discovery-greeter.yaml -f k8s/recovery-greeter.yaml \
-    -f k8s/tonic-xds-client.yaml
+    -f k8s/retry-greeter.yaml -f k8s/tonic-xds-client.yaml
 # A rebuild may have reused the same local image tag.
 deployments=(deployment/greeter deployment/discovery-greeter deployment/routed-greeter-v1
     deployment/routed-greeter-v2 deployment/tonic-xds-client)

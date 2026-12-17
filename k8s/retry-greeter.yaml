@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: retry-greeter
+  namespace: xds-test
+spec:
+  ports:
+  - name: grpc
+    port: 50051
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: retry-greeter
+  namespace: xds-test
+spec:
+  hosts:
+  - retry-greeter.xds-test.svc.cluster.local
+  http:
+  # Both policies use the same single replica so it can count attempts per request.
+  - match:
+    - headers:
+        x-greeter-retry:
+          exact: enabled
+    retries:
+      attempts: 1
+      retryOn: unavailable
+    route:
+    - destination:
+        host: routed-greeter.xds-test.svc.cluster.local
+        subset: v1
+  - retries:
+      attempts: 0
+    route:
+    - destination:
+        host: routed-greeter.xds-test.svc.cluster.local
+        subset: v1
