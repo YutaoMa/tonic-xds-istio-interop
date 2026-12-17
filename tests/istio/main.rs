@@ -1,6 +1,9 @@
+mod csds;
 mod discovery;
 mod greeter;
+mod mesh;
 mod mtls;
+mod recovery;
 mod routing;
 
 use std::error::Error;

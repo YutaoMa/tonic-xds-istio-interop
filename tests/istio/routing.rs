@@ -1,14 +1,13 @@
 use std::time::Duration;
 
-use kube::api::{ApiResource, DynamicObject, GroupVersionKind, Patch, PatchParams};
-use kube::{Api, Client, Config};
+use kube::{Api, api::DynamicObject};
 use serde_json::json;
 use tokio::time::{sleep, timeout};
 use tonic::Request;
 use tonic_xds::testutil::proto::helloworld::{HelloRequest, greeter_client::GreeterClient};
 use tonic_xds::{CacheWatch, XdsChannelGrpc, XdsConfigResult};
 
-use crate::{TestResult, xds_channel};
+use crate::{TestResult, mesh, xds_channel};
 
 const ROUTE_TIMEOUT: Duration = Duration::from_secs(25);
 
@@ -50,13 +49,7 @@ async fn header_selects_subset() -> TestResult<()> {
 #[ignore = "requires the grpc-agent bootstrap and a mutable greeter route in Kind"]
 async fn live_route_update() -> TestResult<()> {
     let target = std::env::var("LIVE_ROUTE_XDS_TARGET")?;
-    let kube = Client::try_from(Config::incluster()?)?;
-    let resource = ApiResource::from_gvk(&GroupVersionKind::gvk(
-        "networking.istio.io",
-        "v1beta1",
-        "VirtualService",
-    ));
-    let routes = Api::default_namespaced_with(kube, &resource);
+    let routes = mesh::istio_api("VirtualService")?;
 
     // Reset first so an interrupted run cannot leave the next one starting on v2.
     set_live_subset(&routes, "v1").await?;
@@ -84,19 +77,13 @@ async fn live_route_update() -> TestResult<()> {
 }
 
 async fn set_live_subset(routes: &Api<DynamicObject>, subset: &str) -> TestResult<()> {
-    let patch = Patch::<()>::Json(serde_json::from_value(json!([{
-        "op": "replace",
-        "path": "/spec/http/0/route/0/destination/subset",
-        "value": subset,
-    }]))?);
-    timeout(
-        Duration::from_secs(5),
-        routes.patch("live-greeter", &PatchParams::default(), &patch),
+    mesh::replace_field(
+        routes,
+        "live-greeter",
+        "/spec/http/0/route/0/destination/subset",
+        json!(subset),
     )
     .await
-    .map_err(|_| format!("timed out setting live-greeter to {subset}"))?
-    .map_err(|err| format!("setting live-greeter to {subset}: {err}"))?;
-    Ok(())
 }
 
 async fn changed_cluster(
