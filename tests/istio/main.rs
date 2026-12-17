@@ -4,6 +4,7 @@ mod greeter;
 mod mesh;
 mod mtls;
 mod recovery;
+mod retry;
 mod routing;
 
 use std::error::Error;
