@@ -4,17 +4,14 @@ use std::io;
 use std::net::SocketAddr;
 
 use envoy_types::pb::envoy::admin::v3::ClientResourceStatus;
-use envoy_types::pb::envoy::service::status::v3::{
-    ClientStatusRequest, client_status_discovery_service_client::ClientStatusDiscoveryServiceClient,
-};
+use envoy_types::pb::envoy::service::status::v3::ClientStatusRequest;
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 use tonic::transport::Endpoint;
-use tonic_xds::CsdsService;
 use tonic_xds::testutil::proto::helloworld::{HelloRequest, greeter_client::GreeterClient};
 
 use crate::greeter::{RPC_TIMEOUT, greeter_ip, wait_for_endpoints};
-use crate::{TestResult, xds_channel};
+use crate::{TestResult, csds, xds_channel};
 
 #[tokio::test]
 #[ignore = "requires the grpc-agent bootstrap and STRICT greeter in Kind"]
@@ -80,18 +77,14 @@ fn peer_disconnected(status: &tonic::Status) -> bool {
 }
 
 async fn assert_acked(target: &str) -> TestResult<()> {
-    let dump = ClientStatusDiscoveryServiceClient::new(CsdsService::new())
-        .fetch_client_status(ClientStatusRequest {
+    let config = csds::client_config(
+        target,
+        ClientStatusRequest {
             exclude_resource_contents: true,
             ..Default::default()
-        })
-        .await?
-        .into_inner();
-    let config = dump
-        .config
-        .iter()
-        .find(|c| c.client_scope == target)
-        .ok_or_else(|| format!("CSDS has no client for {target}"))?;
+        },
+    )
+    .await?;
     let resources = &config.generic_xds_configs;
     for kind in [
         "envoy.config.listener.v3.Listener",
