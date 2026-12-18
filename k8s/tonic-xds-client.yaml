@@ -46,6 +46,8 @@ spec:
           value: "xds:///recovery-greeter.xds-test.svc.cluster.local:50051"
         - name: RETRY_XDS_TARGET
           value: "xds:///retry-greeter.xds-test.svc.cluster.local:50051"
+        - name: DEADLINE_XDS_TARGET
+          value: "xds:///deadline-greeter.xds-test.svc.cluster.local:50051"
         - name: RUST_LOG
           # Defaults set verbose tracing on tonic-xds + xds-client so
           # `tracing::warn!`/`tracing::error!` calls surface in `kubectl logs`.
