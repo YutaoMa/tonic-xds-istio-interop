@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::env;
 use std::net::SocketAddr;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use tonic::transport::Server;
 use tonic::{Request, Response, Status};
@@ -26,6 +27,14 @@ impl Greeter for GreeterImpl {
         &self,
         request: Request<HelloRequest>,
     ) -> Result<Response<HelloReply>, Status> {
+        if let Some(delay) = request.metadata().get("x-greeter-delay-ms") {
+            let millis = delay
+                .to_str()
+                .ok()
+                .and_then(|s| s.parse::<u16>().ok())
+                .ok_or_else(|| Status::invalid_argument("x-greeter-delay-ms must be 0..=65535"))?;
+            tokio::time::sleep(Duration::from_millis(millis.into())).await;
+        }
         if let Some(probe) = request.metadata().get("x-greeter-probe") {
             let id = &request.get_ref().name;
             let mut attempts = self
