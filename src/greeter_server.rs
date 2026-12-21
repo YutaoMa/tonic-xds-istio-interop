@@ -4,6 +4,8 @@
 //! response embeds `SERVER_NAME` (default the pod hostname) so the client can
 //! observe load-balancing across replicas.
 
+mod held_calls;
+
 use std::collections::HashMap;
 use std::env;
 use std::net::SocketAddr;
@@ -19,6 +21,7 @@ use tonic_xds::testutil::proto::helloworld::{HelloReply, HelloRequest};
 struct GreeterImpl {
     server_name: String,
     attempts: Mutex<HashMap<String, u32>>,
+    held_calls: held_calls::HeldCalls,
 }
 
 #[tonic::async_trait]
@@ -27,6 +30,15 @@ impl Greeter for GreeterImpl {
         &self,
         request: Request<HelloRequest>,
     ) -> Result<Response<HelloReply>, Status> {
+        if let Some(action) = request.metadata().get("x-greeter-gate") {
+            tokio::time::timeout(
+                Duration::from_secs(30),
+                self.held_calls
+                    .probe(&request.get_ref().name, action.as_bytes()),
+            )
+            .await
+            .map_err(|_| Status::deadline_exceeded("greeter gate timed out"))??;
+        }
         if let Some(delay) = request.metadata().get("x-greeter-delay-ms") {
             let millis = delay
                 .to_str()

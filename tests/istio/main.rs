@@ -1,3 +1,4 @@
+mod circuit_breaking;
 mod csds;
 mod deadline;
 mod discovery;
