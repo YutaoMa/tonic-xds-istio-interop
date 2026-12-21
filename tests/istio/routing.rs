@@ -1,7 +1,5 @@
 use std::time::Duration;
 
-use kube::{Api, api::DynamicObject};
-use serde_json::json;
 use tokio::time::{sleep, timeout};
 use tonic::Request;
 use tonic_xds::testutil::proto::helloworld::{HelloRequest, greeter_client::GreeterClient};
@@ -50,9 +48,10 @@ async fn header_selects_subset() -> TestResult<()> {
 async fn live_route_update() -> TestResult<()> {
     let target = std::env::var("LIVE_ROUTE_XDS_TARGET")?;
     let routes = mesh::istio_api("VirtualService")?;
+    let set = |subset| mesh::set_route_subset(&routes, "live-greeter", subset);
 
     // Reset first so an interrupted run cannot leave the next one starting on v2.
-    set_live_subset(&routes, "v1").await?;
+    set("v1").await?;
     let channel = xds_channel(&target)?;
     let mut client = GreeterClient::new(channel.clone());
     observe_subset(&mut client, "v1").await?;
@@ -60,11 +59,11 @@ async fn live_route_update() -> TestResult<()> {
     let initial = changed_cluster(&mut snapshots, None).await?;
 
     let (update, traffic, config) = tokio::join!(
-        set_live_subset(&routes, "v2"),
+        set("v2"),
         observe_subset(&mut client, "v2"),
         changed_cluster(&mut snapshots, Some(&initial)),
     );
-    if let Err(err) = set_live_subset(&routes, "v1").await {
+    if let Err(err) = set("v1").await {
         return Err(format!(
             "restoring live-greeter to v1: {err}; update={update:?}, traffic={traffic:?}, config={config:?}"
         )
@@ -74,16 +73,6 @@ async fn live_route_update() -> TestResult<()> {
     traffic?;
     config?;
     Ok(())
-}
-
-async fn set_live_subset(routes: &Api<DynamicObject>, subset: &str) -> TestResult<()> {
-    mesh::replace_field(
-        routes,
-        "live-greeter",
-        "/spec/http/0/route/0/destination/subset",
-        json!(subset),
-    )
-    .await
 }
 
 async fn changed_cluster(
@@ -119,7 +108,7 @@ async fn changed_cluster(
     .map_err(|_| format!("timed out waiting for a ready cluster different from {previous:?}"))?
 }
 
-async fn observe_subset(
+pub(super) async fn observe_subset(
     client: &mut GreeterClient<XdsChannelGrpc>,
     expected: &str,
 ) -> TestResult<()> {
@@ -138,7 +127,7 @@ async fn observe_subset(
             let actual = match reply.message.as_str() {
                 "v1: Hello, live-route" => "v1",
                 "v2: Hello, live-route" => "v2",
-                other => return Err(format!("unexpected live-greeter reply: {other}").into()),
+                other => return Err(format!("unexpected routed greeter reply: {other}").into()),
             };
             if actual == expected {
                 consecutive += 1;
@@ -154,5 +143,5 @@ async fn observe_subset(
         }
     })
     .await
-    .map_err(|_| format!("live-greeter did not converge to {expected}"))?
+    .map_err(|_| format!("greeter route did not converge to {expected}"))?
 }

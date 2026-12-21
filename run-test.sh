@@ -7,8 +7,8 @@ remote=(kubectl --context "kind-${CLUSTER_NAME:-xds-test}" -n xds-test exec
 if [[ $# == 1 && $1 == --follow ]]; then
     exec "${remote[@]}" tonic-xds-client
 fi
-if [[ $# -ne 0 && ( $# -ne 2 || $1 != --exact ) ]]; then
-    echo "Usage: $0 [--exact module::test | --follow]" >&2
+if [[ $# -ne 0 && ( $# -ne 2 || ( $1 != --exact && $1 != --skip ) ) ]]; then
+    echo "Usage: $0 [--exact module::test | --skip module::test | --follow]" >&2
     exit 2
 fi
 # libtest otherwise exits successfully if the suite or selection is empty.

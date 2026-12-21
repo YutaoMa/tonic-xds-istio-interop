@@ -30,4 +30,7 @@ jobs:
           tar -xzf istioctl.tar.gz -C interop-bin istioctl
           echo "$RUNNER_TEMP/interop-bin" >> "$GITHUB_PATH"
       - run: ./setup.sh
-      - run: ./run-test.sh
+      - if: github.event_name == 'pull_request'
+        run: ./run-test.sh --skip recovery::ads_reconnect
+      - if: github.event_name == 'workflow_dispatch'
+        run: ./run-test.sh

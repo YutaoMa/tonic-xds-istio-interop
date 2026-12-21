@@ -15,6 +15,20 @@ pub(super) fn istio_api(kind: &str) -> TestResult<Api<DynamicObject>> {
     Ok(Api::default_namespaced_with(kube, &resource))
 }
 
+pub(super) async fn set_route_subset(
+    routes: &Api<DynamicObject>,
+    name: &str,
+    subset: &str,
+) -> TestResult<()> {
+    replace_field(
+        routes,
+        name,
+        "/spec/http/0/route/0/destination/subset",
+        json!(subset),
+    )
+    .await
+}
+
 pub(super) async fn replace_field(
     api: &Api<DynamicObject>,
     name: &str,
