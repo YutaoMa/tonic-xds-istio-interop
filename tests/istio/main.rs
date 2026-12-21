@@ -8,6 +8,7 @@ mod mtls;
 mod recovery;
 mod retry;
 mod routing;
+mod tls;
 
 use std::error::Error;
 use tonic_xds::{XdsChannelBuilder, XdsChannelConfig, XdsChannelGrpc, XdsUri};

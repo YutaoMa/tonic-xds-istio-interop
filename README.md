@@ -16,11 +16,11 @@ Start Docker and put `kind`, `kubectl`, and `istioctl` on `PATH`. Use the
 
 To run one test, list the names with `cargo test --locked --test istio -- --list`,
 then use `./run-test.sh --exact <name>` while the cluster is running.
-Use `./run-test.sh --skip <name>` to run the suite without that case.
+Use `./run-test.sh --skip <name>` to exclude a case; repeat `--skip` to exclude more.
 `./run-test.sh --follow` starts the interactive greeter client for debugging.
 
-Pull request runs skip the ADS reconnect case. The local suite and manually
-dispatched CI runs include it.
+Pull request runs skip the ADS reconnect and direct ADS TLS cases. The local
+suite and manually dispatched CI runs include both.
 
 Set `CLUSTER_NAME` for all three scripts to use a name other than `xds-test`.
 Use `./setup.sh --skip-build` to reuse a locally built image.
@@ -31,5 +31,7 @@ The Docker image contains the Cargo integration test binary. `run-test.sh`
 runs it serially inside the client pod and returns its exit status. Istio's
 `grpc-agent` supplies the xDS bootstrap, local ADS socket, and workload
 credentials. The Rust client connects directly to the greeter replicas, whose
-inbound Envoy sidecars enforce mTLS. Ordinary `cargo test` on the host skips
-the cluster-only tests.
+inbound Envoy sidecars enforce mTLS. `tls::direct_ads_validates_ca` instead
+connects directly to istiod: the mesh CA allows greeter discovery, while a
+fresh client using the Kubernetes API CA receives no listener.
+Ordinary `cargo test` on the host skips the cluster-only tests.
