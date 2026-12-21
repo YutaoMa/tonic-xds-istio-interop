@@ -16,7 +16,7 @@ path = "src/greeter_server.rs"
 [dependencies]
 tonic-xds = { version = "=0.1.0-alpha.6", features = ["tls-ring", "testutil"] }
 tonic = { version = "0.14", features = ["channel", "server", "tls-ring"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "signal"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "signal", "sync"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
@@ -24,5 +24,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 envoy-types = "0.7"
 k8s-openapi = { version = "0.28", features = ["v1_36"] }
 kube = { version = "~4.0.0", default-features = false, features = ["client", "jsonpatch", "ring", "rustls-tls"] }
+prost = "0.14"
 serde_json = "1"
 tokio = { version = "1", features = ["net"] }

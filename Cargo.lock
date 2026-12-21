@@ -2052,6 +2052,7 @@ dependencies = [
  "envoy-types",
  "k8s-openapi",
  "kube",
+ "prost",
  "serde_json",
  "tokio",
  "tonic",
