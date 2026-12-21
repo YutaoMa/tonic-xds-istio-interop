@@ -31,6 +31,7 @@ kind load docker-image "$IMAGE" --name "$CLUSTER_NAME"
 "${k[@]}" apply -f k8s/namespace.yaml
 "${k[@]}" apply -f k8s/peer-authentication.yaml -f k8s/destination-rule.yaml \
     -f k8s/routed-greeter.yaml -f k8s/header-routing.yaml -f k8s/live-route.yaml \
+    -f k8s/reconnect-greeter.yaml \
     -f k8s/greeter.yaml -f k8s/discovery-greeter.yaml -f k8s/recovery-greeter.yaml \
     -f k8s/retry-greeter.yaml -f k8s/deadline-greeter.yaml -f k8s/breaker-greeter.yaml \
     -f k8s/tonic-xds-client.yaml

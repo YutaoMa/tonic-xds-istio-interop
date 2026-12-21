@@ -1,3 +1,6 @@
+#[cfg(unix)]
+mod ads_relay;
+
 use std::time::Duration;
 
 use envoy_types::pb::envoy::admin::v3::ClientResourceStatus;
@@ -12,6 +15,44 @@ use crate::{TestResult, csds, greeter::greeter_ip, mesh, xds_channel};
 
 const CDS_TYPE: &str = "type.googleapis.com/envoy.config.cluster.v3.Cluster";
 const CLUSTER: &str = "outbound|50051||recovery-greeter.xds-test.svc.cluster.local";
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "requires the grpc-agent Unix socket and a mutable greeter route in Kind"]
+async fn ads_reconnect() -> TestResult<()> {
+    use crate::routing::observe_subset;
+    use tonic_xds::{XdsChannelBuilder, XdsChannelConfig, XdsUri};
+
+    let target = std::env::var("RECONNECT_XDS_TARGET")?;
+    let routes = mesh::istio_api("VirtualService")?;
+    let set = |subset| mesh::set_route_subset(&routes, "reconnect-greeter", subset);
+    set("v1").await?;
+    let (relay, bootstrap) = ads_relay::AdsRelay::from_agent()?;
+    let config = XdsChannelConfig::new(XdsUri::parse(&target)?).with_bootstrap(bootstrap);
+    let channel = XdsChannelBuilder::new(config).build_grpc_channel()?;
+    channel.connect();
+    let mut client = GreeterClient::new(channel);
+    relay
+        .forward_until("initial", observe_subset(&mut client, "v1"))
+        .await?;
+
+    let recovery = async {
+        // Change the route with ADS disconnected. Cached v1 must still serve;
+        // only a new ADS connection can deliver the route to v2.
+        set("v2").await?;
+        observe_subset(&mut client, "v1").await?;
+        relay
+            .forward_until("replacement", observe_subset(&mut client, "v2"))
+            .await
+    }
+    .await;
+    if let Err(err) = set("v1").await {
+        return Err(
+            format!("restoring reconnect-greeter to v1: {err}; recovery={recovery:?}").into(),
+        );
+    }
+    recovery
+}
 
 #[tokio::test]
 #[ignore = "requires the grpc-agent bootstrap and a mutable greeter DestinationRule in Kind"]

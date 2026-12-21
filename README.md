@@ -16,7 +16,11 @@ Start Docker and put `kind`, `kubectl`, and `istioctl` on `PATH`. Use the
 
 To run one test, list the names with `cargo test --locked --test istio -- --list`,
 then use `./run-test.sh --exact <name>` while the cluster is running.
+Use `./run-test.sh --skip <name>` to run the suite without that case.
 `./run-test.sh --follow` starts the interactive greeter client for debugging.
+
+Pull request runs skip the ADS reconnect case. The local suite and manually
+dispatched CI runs include it.
 
 Set `CLUSTER_NAME` for all three scripts to use a name other than `xds-test`.
 Use `./setup.sh --skip-build` to reuse a locally built image.
