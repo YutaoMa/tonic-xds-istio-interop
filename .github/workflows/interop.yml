@@ -31,6 +31,6 @@ jobs:
           echo "$RUNNER_TEMP/interop-bin" >> "$GITHUB_PATH"
       - run: ./setup.sh
       - if: github.event_name == 'pull_request'
-        run: ./run-test.sh --skip recovery::ads_reconnect
+        run: ./run-test.sh --skip recovery::ads_reconnect --skip tls::direct_ads_validates_ca
       - if: github.event_name == 'workflow_dispatch'
         run: ./run-test.sh

@@ -25,6 +25,7 @@ envoy-types = "0.7"
 k8s-openapi = { version = "0.28", features = ["v1_36"] }
 kube = { version = "~4.0.0", default-features = false, features = ["client", "jsonpatch", "ring", "rustls-tls"] }
 prost = "0.14"
+rustls = { version = "0.23", default-features = false }
 serde_json = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "net"] }
